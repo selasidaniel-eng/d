@@ -4,7 +4,7 @@ import os
 import numpy as np
 from pathlib import Path
 import tensorflow as tf
-from tensorflow import keras
+import keras
 
 from config import MODEL_PATH, PREDICTION_CLASSES, CONFIDENCE_THRESHOLD
 from ocr_extractor import FixtureExtractor
