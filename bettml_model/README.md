@@ -29,18 +29,22 @@ bettml_model/
 ├── data/
 │   ├── raw/                 # Your labeled screenshots
 │   │   ├── sure_hit/
-│   │   └── not_sure_hit/
+│   │   ├── not_sure_hit/
+│   │   └── bot_captures/    # Screenshots from automated bot
 │   └── processed/
 ├── models/                  # Trained models saved here
 ├── notebooks/               # Jupyter notebooks
 ├── src/
-│   ├── config.py           # Configuration
-│   ├── ocr_extractor.py    # Extract text from screenshots
+│   ├── config.py            # Configuration
+│   ├── ocr_extractor.py     # Extract text from screenshots
 │   ├── feature_extractor.py # Convert data to ML features
-│   ├── model.py            # Neural network architecture
-│   ├── train.py            # Training script
-│   ├── predict.py          # Prediction script
-│   └── utils.py            # Utility functions
+│   ├── model.py             # Neural network architecture
+│   ├── train.py             # Training script
+│   ├── predict.py           # Prediction script
+│   ├── betting_bot.py       # Automated betting bot
+│   ├── bot_manager.py       # Bot management and integration
+│   ├── automated_betting.py # Main automated betting system
+│   └── utils.py             # Utility functions
 ├── requirements.txt         # Dependencies
 └── README.md               # This file
 ```
@@ -68,7 +72,37 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 3. Install Tesseract OCR
+### 3. Setup Bot Credentials (Optional - Only if using bot)
+
+If you plan to use the automated betting bot, configure your SportyBet login credentials securely.
+
+**Option A: Environment Variables (Recommended)**
+```bash
+# Set environment variables
+export SPORTYBET_USERNAME="your_username"
+export SPORTYBET_PASSWORD="your_password"
+```
+
+**Option B: Encrypted Config (Convenient)**
+```bash
+# Interactive setup (saves encrypted credentials)
+python setup.py
+
+# Follow prompts to save your credentials securely
+```
+
+**Option C: Verify Setup**
+```bash
+# Check saved credentials
+python setup.py --verify
+
+# Clear credentials if needed
+python setup.py --clear
+```
+
+For detailed login options and security recommendations, see [LOGIN_GUIDE.md](LOGIN_GUIDE.md).
+
+### 4. Install Tesseract OCR
 
 **Windows:**
 - Download installer: https://github.com/UB-Mannheim/tesseract/wiki
@@ -84,7 +118,7 @@ brew install tesseract
 sudo apt-get install tesseract-ocr
 ```
 
-### 4. Organize Training Data
+### 5. Organize Training Data
 
 Create folders in `data/raw/`:
 
@@ -109,7 +143,7 @@ data/raw/
 - **Good**: 200+ screenshots in not_sure_hit/ + 50+ in sure_hit/
 - **Excellent**: 500+ screenshots in both folders
 
-### 5. Train the Model
+### 6. Train the Model
 
 ```bash
 python src/train.py
@@ -121,7 +155,7 @@ This will:
 - Train a neural network
 - Save best model to `models/betting_model.h5`
 
-### 6. Make Predictions
+### 7. Make Predictions
 
 ```bash
 python src/predict.py
@@ -148,6 +182,196 @@ for fixture in result['fixtures']:
     for pred, confidence in fixture['predictions'].items():
         print(f"  {pred}: {confidence:.2%}")
 ```
+
+## Automated Betting Bot
+
+The system includes an automated betting bot that integrates with your SportyBet account to:
+- Place bets automatically
+- Monitor match results
+- Capture screenshots of outcomes
+- Organize results for model retraining
+
+### ⚠️ IMPORTANT DISCLAIMER
+
+**This feature places REAL bets with REAL MONEY.** Before using:
+
+1. ✅ Verify legal authority to automate betting in your jurisdiction
+2. ✅ Check SportyBet Terms of Service compliance
+3. ✅ Start with small test amounts
+4. ✅ Monitor bot activity regularly
+5. ✅ Be prepared for account restrictions/suspension
+
+**This is for EDUCATIONAL PURPOSES ONLY.** Automated betting may violate platform ToS or local laws.
+
+### Bot Setup
+
+#### Prerequisites
+- Google Chrome installed
+- ChromeDriver (auto-downloaded by webdriver-manager)
+- SportyBet account with funds
+- Environment variables set:
+  ```bash
+  export SPORTYBET_USERNAME="your_username"
+  export SPORTYBET_PASSWORD="your_password"
+  ```
+
+#### Run Demo Mode (No Real Bets)
+
+```bash
+python src/automated_betting.py --mode demo
+```
+
+This shows how the system works without placing real bets.
+
+#### Run Interactive Mode
+
+```bash
+python src/automated_betting.py --mode interactive
+```
+
+Manual control with bot support:
+- Place bets with bot assistance
+- Monitor results live
+- Review and label captured screenshots
+- View statistics
+
+#### Run Real Betting (USE WITH CAUTION)
+
+```bash
+python src/automated_betting.py --mode real --min-confidence 0.70
+```
+
+**System will:**
+1. Log into your SportyBet account
+2. Navigate to instant virtuals
+3. Monitor available fixtures
+4. Place bets on predictions > 70% confidence
+5. Capture results as screenshots
+6. Organize for retraining
+
+### Bot Usage Examples
+
+**Direct bot control:**
+```python
+from src.betting_bot import BettingBot
+
+bot = BettingBot(
+    username="your_username",
+    password="your_password",
+    headless=True  # Run without visible browser
+)
+
+# Start browser
+bot.start_driver()
+
+# Login to SportyBet
+bot.login()
+
+# Navigate to instant virtuals
+bot.navigate_to_instant_virtuals()
+
+# Place a bet
+bot.place_bet(odds=2.0, amount=100)
+
+# Monitor result (waits until match completes)
+result = bot.monitor_result(match_id="match_1", timeout=300)
+
+# Take screenshot of result
+screenshot_path = bot.take_screenshot("result.png")
+
+# Organize result into training data folder
+bot.organize_results(result, won=True)  # won=True for sure_hit
+
+# Stop bot
+bot.stop_driver()
+```
+
+**Bot manager (higher level):**
+```python
+from src.bot_manager import BotManager
+
+manager = BotManager(username="user", password="pass")
+manager.start_bot(headless=False)
+
+# Get statistics
+stats = manager.get_statistics()
+print(f"Win rate: {stats['win_rate']:.1%}")
+print(f"Training samples ready: {stats['training_data_ready']}")
+
+# Get pending results for manual labeling
+pending = manager.get_pending_results()
+for result in pending:
+    print(f"Review: {result['filename']}")
+
+manager.stop_bot()
+```
+
+### Automated Workflow
+
+```
+Bot Logs In
+    ↓
+Monitor Instant Virtual Fixtures  
+    ↓
+For Each Fixture:
+    → Get OCR Screenshot
+    → Extract teams/odds
+    → Run prediction model
+    → If confidence > threshold:
+        → Place bet
+        → Monitor for result (~5 min)
+        → Capture screenshot
+        → Prompt user to label (or auto-label)
+        → Organize to training folder
+    ↓
+Repeat cycle
+    ↓
+Retrain model with new data
+    ↓
+Improved predictions on next cycle
+```
+
+### Result Organization
+
+Captured results are organized into:
+- **sure_hit/** - Correct predictions (bot won)
+- **not_sure_hit/** - Incorrect predictions (bot lost)
+- **bot_captures/results/** - Pending manual review
+
+### Best Practices
+
+1. **Start small**: Test with 5-10 bets before scaling
+2. **Monitor closely**: Watch bot activity for first session
+3. **Label carefully**: Accurate labeling improves model accuracy
+4. **Adjust threshold**: Raise threshold if losing too much
+5. **Regular retraining**: Retrain model after 50+ new results
+6. **Diversify**: Use different fixture types and odds
+7. **Stop loss**: Set limits to prevent unlimited losses
+
+### Troubleshooting
+
+**Bot won't login:**
+- Verify username/password in environment variables
+- Check internet connection
+- SportyBet website may have changed (inspect element selectors)
+
+**Screenshots not captured:**
+- Verify Chrome/ChromeDriver compatibility
+- Check file permissions in data/raw/ directory
+- Disable browser plugins that might interfere
+
+**Slow result monitoring:**
+- Increase --timeout parameter
+- Virtual matches should complete within 5-10 minutes
+- Check if match is actually running on platform
+
+**Inaccurate predictions:**
+- Model may need more training data
+- Rerun training after 100+ new results
+- Review and correct mislabeled training data
+- Adjust confidence threshold higher/lower
+
+
 
 ## Configuration
 
